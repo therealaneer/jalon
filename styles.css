@@ -195,3 +195,7 @@ h1.big.in{margin:8px 0 0}
 .count .num{line-height:.8;color:var(--slab-ink)}
 .count.hot .num{color:var(--scan)}
 .empty .btn{color:var(--ink)}
+.homelink{display:flex;align-items:center;gap:8px;min-height:44px}
+.homelink svg{width:18px;height:18px;color:var(--ink)}
+.top.back .hb{display:flex;align-items:center;gap:2px}
+.top.back .hb .kicker{margin-right:6px}

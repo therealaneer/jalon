@@ -44,6 +44,11 @@ var MD = (function () {
       while (d < t && guard++ < 600) d = addMonths(d, step);
       return d;
     }
+    if (it.kind === 'rdv' && it.date && it.repeat === 'month' && it.eom) {
+      var ym = it.date.slice(0, 7), e = endOfMonth(ym), k = 0;
+      while (e < t && k++ < 600) { ym = addMonths(ym + '-01', 1).slice(0, 7); e = endOfMonth(ym); }
+      return e;
+    }
     if (it.kind === 'rdv' && it.date && it.repeat && it.repeat !== 'none') {
       var r = it.date, g = 0;
       while (r < t && g++ < 600) r = it.repeat === 'year' ? addMonths(r, 12) : it.repeat === 'week' ? addDays(r, 7) : addMonths(r, 1);
@@ -125,7 +130,7 @@ var MD = (function () {
     }); });
   }
 
-  return { PRESETS: PRESETS, pad: pad, iso: iso, today: today, parse: parse, days: days, addMonths: addMonths, addDays: addDays,
+  return { PRESETS: PRESETS, pad: pad, iso: iso, today: today, parse: parse, days: days, addMonths: addMonths, addDays: addDays, endOfMonth: endOfMonth,
     endOfMonth: endOfMonth, eff: eff, rem: rem, dueReminders: dueReminders, message: message, fmt: fmt,
     get: get, put: put, del: del, keys: keys };
 })();

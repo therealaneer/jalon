@@ -128,13 +128,14 @@
   /* ---------- gabarits communs ---------- */
   function top(opts) {
     var d = new Date();
-    return '<header class="top"><span class="kicker">' + DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MABR[d.getMonth()] + '</span>' +
+    return '<header class="top"><a class="kicker homelink" href="#/" aria-label="Accueil">' + I.home + '<span>' + DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MABR[d.getMonth()] + '</span></a>' +
       '<div class="icons"><a class="ibtn" href="#/recherche" aria-label="Rechercher">' + I.search + '</a>' +
       '<a class="ibtn" href="#/securite" aria-label="Sécurité et sauvegarde">' + I.lock + '</a>' +
       '<button class="sos" data-act="sos" aria-label="Mode urgence">SOS</button></div></header>';
   }
   function backTop(label, href, icon) {
-    return '<header class="top back"><a class="ibtn" href="' + (href || '#/') + '" aria-label="Retour">' + (icon || I.back) + '</a><span class="kicker">' + esc(label) + '</span></header>';
+    var home = icon ? '' : '<a class="ibtn" href="#/" aria-label="Accueil">' + I.home + '</a>';
+    return '<header class="top back"><a class="ibtn" href="' + (href || '#/') + '" aria-label="Retour">' + (icon || I.back) + '</a><span class="hb"><span class="kicker">' + esc(label) + '</span>' + home + '</span></header>';
   }
   function tabs(on) {
     var t = [['À venir', '#/'], ['Tâches', '#/taches'], ['Abonnements', '#/abos'], ['Dossiers', '#/dossiers']];
@@ -414,14 +415,14 @@
     h += '<div class="f"><span class="l">Pour qui ?</span><div class="chips">' + data.owners.map(function (o) { return '<button type="button" class="chip' + (o === d.owner ? ' on' : '') + '" data-act="set" data-f="owner" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div></div>';
     if (k === 'doc') {
       h += '<div class="two">' + field('date', 'Expire le', 'date') + field('issued', 'Délivré le', 'date') + '</div>';
-      var r = MD.rem(d);
-      h += '<p class="hint">Rappels : ' + r.map(function (x) { return x >= 60 ? Math.round(x / 30) + ' mois' : x + ' j'; }).join(', ') + ' avant. Adaptés à la catégorie choisie.</p>';
       h += field('place', 'Original papier', 'text', ' placeholder="Ex. 2e tiroir du bureau"');
       h += '<div class="two">' + field('cost', 'Coût du renouvellement (DH)', 'number', ' inputmode="decimal"') + field('phone', 'Téléphone utile', 'tel') + '</div>';
     }
     if (k === 'rdv') {
       h += '<div class="two">' + field('date', 'Date', 'date') + field('time', 'Heure', 'time') + '</div>';
       h += '<div class="f"><span class="l">Se répète ?</span>' + seg('repeat', [['none', 'Une fois'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'Année']], d.repeat) + '</div>';
+      if (d.repeat === 'month') h += '<div class="f"><span class="l">Quel jour ?</span>' + seg('eom', [['false', 'À cette date'], ['true', 'Fin du mois']], !!d.eom) + '</div>' +
+        (d.eom ? '<p class="hint">Échéance le dernier jour de chaque mois (28, 30 ou 31).</p>' : '');
     }
     if (k === 'sub') {
       h += '<div class="two">' + field('amount', 'Montant', 'number', ' inputmode="decimal" step="0.01"') + '<div class="f"><span class="l">Devise</span>' + seg('currency', [['USD', '$'], ['EUR', '€'], ['MAD', 'DH']], d.currency) + '</div></div>';
@@ -434,6 +435,10 @@
       h += '<div class="two">' + field('last4', '4 derniers chiffres', 'text', ' inputmode="numeric" maxlength="4" pattern="[0-9]*"') + field('exp', 'Expire (mois)', 'month') + '</div>';
       h += '<div class="two">' + field('network', 'Réseau', 'text', ' placeholder="Visa, Mastercard…"') + field('phone', 'Tél. opposition', 'tel') + '</div>';
     }
+    var REMS = [[0, 'Le jour même'], [1, '1 jour'], [3, '3 jours'], [7, '1 semaine'], [14, '2 semaines'], [30, '1 mois'], [60, '2 mois'], [180, '6 mois']];
+    var cur = MD.rem(d);
+    h += '<div class="f"><span class="l">Me rappeler</span><div class="chips">' + REMS.map(function (o) { return '<button type="button" class="chip' + (cur.indexOf(o[0]) >= 0 ? ' on' : '') + '" data-act="remtog" data-v="' + o[0] + '" aria-pressed="' + (cur.indexOf(o[0]) >= 0) + '">' + o[1] + (o[0] ? ' avant' : '') + '</button>'; }).join('') + '</div>' +
+      '<p class="hint" style="margin:0">' + (d.rem && d.rem.length ? 'Choisi par vous.' : 'Choix proposé selon le type. Touchez pour changer.') + '</p></div>';
     h += '<div class="f"><label for="f_note">Note</label><textarea class="inp" id="f_note" data-f="note" rows="2">' + esc(d.note) + '</textarea></div>';
     h += '<div class="f"><span class="l">Photos et fichiers</span><div class="photos">' + d.photos.map(function (p) { return '<span class="ph">' + thumb(p) + '<button type="button" class="x" data-act="rmphoto" data-v="' + p + '" aria-label="Retirer">×</button></span>'; }).join('') +
       '<button type="button" class="chip" data-act="shoot" data-v="formadd" style="height:84px;min-width:84px">+ Photo</button></div></div>';
@@ -471,11 +476,11 @@
       } else if (it.archived) h += '<p class="hint">Ancienne version, remplacée. Expirait le ' + MD.fmt(it.date) + '.</p>';
       var rows = [['Type', kindLabel(it)], ['Pour', it.owner]];
       if (it.kind === 'sub') { rows.push(['Montant', money(+it.amount) + ' ' + curSym(it.currency) + (it.cycle === 'year' ? ' par an' : ' par mois')]); if (it.currency !== 'MAD') rows.push(['En dirhams', '≈ ' + round(monthlyMAD(it)) + ' DH / mois']); if (it.trialEnd) rows.push(['Fin d\'essai', MD.fmt(it.trialEnd)]); }
-      if (it.kind === 'rdv' && it.repeat !== 'none') rows.push(['Répétition', { week: 'Chaque semaine', month: 'Chaque mois', year: 'Chaque année' }[it.repeat]]);
+      if (it.kind === 'rdv' && it.repeat !== 'none') rows.push(['Répétition', it.repeat === 'month' && it.eom ? 'Chaque fin de mois' : { week: 'Chaque semaine', month: 'Chaque mois', year: 'Chaque année' }[it.repeat]]);
       if (it.kind === 'card') rows.push(['Carte', '•••• ' + (it.last4 || '') + (it.network ? ' · ' + it.network : '')]);
       if (it.place) rows.push(['Original papier', it.place]);
       if (it.cost) rows.push(['Coût', money(+it.cost) + ' DH']);
-      if (it.kind !== 'task') rows.push(['Rappels', MD.rem(it).map(function (x) { return x === 0 ? 'le jour même' : x >= 60 ? Math.round(x / 30) + ' mois' : x + ' j'; }).join(', ')]);
+      if (it.kind !== 'task') rows.push(['Rappels', MD.rem(it).map(function (x) { return x === 0 ? 'le jour même' : x === 7 ? '1 semaine' : x === 14 ? '2 semaines' : x >= 30 ? Math.round(x / 30) + ' mois' : x + ' j'; }).join(', ')]);
       h += '<dl style="margin:22px 0 0;border-top:1px solid var(--line)">' + rows.filter(function (r) { return r[1]; }).map(function (r) { return '<div class="line" style="min-height:48px;font-size:14px"><dt class="dim">' + esc(r[0]) + '</dt><dd style="margin:0;font-weight:600;text-align:right">' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>';
       if (it.phone) h += '<a class="line" href="tel:' + esc(it.phone) + '"><span class="t" style="font-size:15px">' + (it.kind === 'card' ? 'Appeler l\'opposition' : 'Appeler') + ' · ' + esc(it.phone) + '</span>' + I.phone + '</a>';
       if (it.note) h += '<p style="font-size:15px;line-height:1.5;white-space:pre-line;margin:16px 0 0">' + esc(it.note) + '</p>';
@@ -654,9 +659,14 @@
       case 'set':
         if (el.closest('.sheet') || route().path === '/securite') { data.settings[el.getAttribute('data-f')] = v; applyTheme(); save(); render(); return; }
         var f = el.getAttribute('data-f'); draft[f] = v === 'true' ? true : v === 'false' ? false : v;
+        if (f === 'eom' && draft.eom) { var bd = draft.date || T(); draft.date = MD.endOfMonth(bd.slice(0, 7)); }
         if (f === 'kind') { draft.rem = null; if (v === 'sub' && !draft.currency) draft.currency = 'USD'; }
         render(); break;
       case 'sugg': draft.title = v; render(); break;
+      case 'remtog':
+        var rl = (draft.rem && draft.rem.length ? draft.rem : MD.rem(draft)).slice(), rv = +v, ri = rl.indexOf(rv);
+        if (ri >= 0) { if (rl.length > 1) rl.splice(ri, 1); else { toast('Gardez au moins un rappel'); return; } } else rl.push(rv);
+        draft.rem = rl.sort(function (a, b) { return b - a; }); render(); break;
       case 'rmphoto': draft.photos = draft.photos.filter(function (p) { return p !== v; }); MD.del('files', v); render(); break;
       case 'shoot': if (v !== 'formadd') ui.renewOf = null; shoot(v); break;
       case 'nextpage': closeSheet(true); shoot('multi'); break;
@@ -762,8 +772,9 @@
   function saveDraft() {
     var d = draft; if (!d) return;
     var rec = {};
-    var keep = { doc: ['cat', 'date', 'issued', 'place', 'cost', 'phone'], rdv: ['date', 'time', 'repeat'], sub: ['amount', 'currency', 'cycle', 'date', 'trialEnd', 'unused'], card: ['last4', 'exp', 'network', 'phone'] }[d.kind];
-    ['kind', 'title', 'owner', 'note', 'photos'].concat(keep).forEach(function (k) { rec[k] = d[k]; });
+    var keep = { doc: ['cat', 'date', 'issued', 'place', 'cost', 'phone'], rdv: ['date', 'time', 'repeat', 'eom'], sub: ['amount', 'currency', 'cycle', 'date', 'trialEnd', 'unused'], card: ['last4', 'exp', 'network', 'phone'] }[d.kind];
+    if (d.kind === 'rdv' && d.repeat !== 'month') d.eom = false;
+    ['kind', 'title', 'owner', 'note', 'photos', 'rem'].concat(keep).forEach(function (k) { rec[k] = d[k]; });
     rec.title = rec.title.trim();
     if (d.kind === 'card') rec.last4 = String(rec.last4 || '').replace(/\D/g, '').slice(-4);
     if (d.id) {
