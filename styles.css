@@ -199,3 +199,20 @@ h1.big.in{margin:8px 0 0}
 .homelink svg{width:18px;height:18px;color:var(--ink)}
 .top.back .hb{display:flex;align-items:center;gap:2px}
 .top.back .hb .kicker{margin-right:6px}
+
+/* ---------- formulaire en étapes ---------- */
+.grp{margin-top:14px;padding:16px 16px 18px;background:var(--field);border:1px solid var(--line)}
+.grp .f:first-of-type{margin-top:14px}
+.grp>.seg,.grp>.chips{margin-top:14px}
+.gt{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600}
+.gn{width:26px;height:26px;background:var(--scan);color:#1B1D1A;font-family:var(--num);font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.seg button,.chip{transition:background .15s,color .15s,border-color .15s}
+.seg button.on,.chip.on{background:var(--scan);color:#1B1D1A;font-weight:700}
+.seg:has(button.on){border-color:var(--ink)}
+.chip.on{border-color:var(--scan)}
+.addmore{color:var(--muted);font-weight:500}
+.cta.cta2{flex-direction:column;gap:4px;padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.cta.cta2 .sum{font-size:12px;font-weight:500;opacity:.72;padding:0 18px;text-align:center;line-height:1.35}
+.cta.cta2 .lbl{display:flex;align-items:center;gap:10px}
+.cta.cta2:disabled{opacity:1}
+.cta.cta2:disabled .lbl{font-size:15px;opacity:.6}

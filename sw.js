@@ -1,6 +1,6 @@
 /* Service worker : fonctionnement hors ligne et rappels en arrière-plan */
 importScripts('core.js');
-var CACHE = 'jalon-v3';
+var CACHE = 'jalon-v4';
 var FILES = ['./', 'index.html', 'styles.css', 'core.js', 'app.js', 'manifest.webmanifest', 'fonts/fonts.css',
   'fonts/BigShouldersDisplay-600-latin.woff2', 'fonts/BigShouldersDisplay-600-latin-ext.woff2',
   'fonts/SchibstedGrotesk-400-latin.woff2', 'fonts/SchibstedGrotesk-400-latin-ext.woff2',

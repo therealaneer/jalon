@@ -402,50 +402,76 @@
   function field(name, label, type, extra) {
     return '<div class="f"><label for="f_' + name + '">' + label + '</label><input class="inp sm" id="f_' + name + '" data-f="' + name + '" type="' + (type || 'text') + '" value="' + esc(draft[name]) + '"' + (extra || '') + '></div>';
   }
+  function remLabel(x) { return x === 0 ? 'le jour même' : x === 1 ? '1 jour avant' : x === 7 ? '1 semaine avant' : x === 14 ? '2 semaines avant' : x >= 30 ? Math.round(x / 30) + ' mois avant' : x + ' jours avant'; }
+  function summary(d) {
+    var k = d.kind, when = '';
+    if (k === 'card') when = d.exp ? 'expire fin ' + MD.fmt(d.exp) : '';
+    else if (d.date) {
+      var f = MD.fmt(d.date);
+      if (k === 'rdv') when = d.repeat === 'month' ? (d.eom ? 'chaque fin de mois' : 'le ' + (+d.date.slice(8)) + ' de chaque mois') : d.repeat === 'week' ? 'chaque semaine dès le ' + f.slice(0, 5) : d.repeat === 'year' ? 'chaque année le ' + f.slice(0, 5) : 'le ' + f;
+      else if (k === 'sub') when = 'prélèvement le ' + f.slice(0, 5) + (d.cycle === 'year' ? ', chaque année' : ', chaque mois');
+      else when = 'expire le ' + f;
+    }
+    var parts = [d.owner, when].filter(Boolean);
+    if (when) parts.push('rappel ' + MD.rem(d).map(remLabel).join(', '));
+    return parts.join(' · ');
+  }
   function vForm() {
-    var d = draft, k = d.kind;
-    var h = '<div class="f" style="margin-top:6px"><span class="l">Type</span>' + seg('kind', [['doc', 'Document'], ['rdv', 'Rendez-vous'], ['sub', 'Abonnement'], ['card', 'Carte']], k) + '</div>';
-    if (k === 'doc') {
-      h += '<div class="f"><label for="f_cat">Catégorie</label><select class="inp sm" id="f_cat" data-f="cat">' + MD.PRESETS.map(function (p) { return '<option' + (p.k === d.cat ? ' selected' : '') + '>' + esc(p.k) + '</option>'; }).join('') + '</select></div>';
-    }
-    var ph = { doc: 'Ex. Passeport de Yassine', rdv: 'Ex. Dentiste', sub: 'Ex. Claude Pro', card: 'Ex. Compte courant' }[k];
-    h += '<div class="f"><label for="f_title">' + (k === 'sub' ? 'Service' : k === 'card' ? 'Nom de la carte' : 'Quoi ?') + '</label><input class="inp" id="f_title" data-f="title" value="' + esc(d.title) + '" placeholder="' + ph + '" autocomplete="off"></div>';
-    if (k === 'rdv') h += '<div class="sugg">' + ['Médecin', 'Dentiste', 'Vidange', 'Loyer', 'Impôt', 'Réunion'].map(function (s) { return '<button type="button" data-act="sugg" data-v="' + s + '">' + s + '</button>'; }).join('') + '</div>';
-    if (k === 'sub') h += '<div class="sugg">' + ['Claude Pro', 'ChatGPT', 'Netflix', 'Spotify', 'iCloud', 'Google One', 'Canva', 'Salle de sport'].map(function (s) { return '<button type="button" data-act="sugg" data-v="' + s + '">' + s + '</button>'; }).join('') + '</div>';
-    h += '<div class="f"><span class="l">Pour qui ?</span><div class="chips">' + data.owners.map(function (o) { return '<button type="button" class="chip' + (o === d.owner ? ' on' : '') + '" data-act="set" data-f="owner" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div></div>';
-    if (k === 'doc') {
-      h += '<div class="two">' + field('date', 'Expire le', 'date') + field('issued', 'Délivré le', 'date') + '</div>';
-      h += field('place', 'Original papier', 'text', ' placeholder="Ex. 2e tiroir du bureau"');
-      h += '<div class="two">' + field('cost', 'Coût du renouvellement (DH)', 'number', ' inputmode="decimal"') + field('phone', 'Téléphone utile', 'tel') + '</div>';
-    }
+    var d = draft, k = d.kind, n = 0;
+    function grp(title, inner, extra) { n++; return '<section class="grp' + (extra || '') + '"><div class="gt"><span class="gn">' + n + '</span><span>' + title + '</span></div>' + inner + '</section>'; }
+    var ph = { doc: 'Ex. Passeport de Yassine', rdv: 'Ex. Taxe, réunion, dentiste', sub: 'Ex. Claude Pro', card: 'Ex. Compte courant' }[k];
+    // 1. Quoi
+    var g1 = '<div class="chips">' + [['doc', 'Document'], ['rdv', 'Rendez-vous'], ['sub', 'Abonnement'], ['card', 'Carte']].map(function (o) { return '<button type="button" class="chip' + (o[0] === k ? ' on' : '') + '" data-act="set" data-f="kind" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    g1 += '<p class="hint" style="margin:8px 0 0">' + { doc: 'Un papier qui expire : passeport, assurance, contrat…', rdv: 'Une date à ne pas manquer, une fois ou chaque mois.', sub: 'Un service payé chaque mois ou chaque année.', card: 'Une carte bancaire et sa date d\'expiration.' }[k] + '</p>';
+    if (k === 'doc') g1 += '<div class="f"><label for="f_cat">Catégorie</label><select class="inp sm" id="f_cat" data-f="cat">' + MD.PRESETS.map(function (p) { return '<option' + (p.k === d.cat ? ' selected' : '') + '>' + esc(p.k) + '</option>'; }).join('') + '</select></div>';
+    g1 += '<div class="f"><label for="f_title">' + (k === 'sub' ? 'Service' : k === 'card' ? 'Nom de la carte' : 'Nom') + '</label><input class="inp" id="f_title" data-f="title" value="' + esc(d.title) + '" placeholder="' + ph + '" autocomplete="off"></div>';
+    var sg = k === 'rdv' ? ['Impôt', 'Loyer', 'Réunion', 'Médecin', 'Dentiste', 'Vidange'] : k === 'sub' ? ['Claude Pro', 'ChatGPT', 'Netflix', 'Spotify', 'iCloud', 'Google One', 'Canva', 'Salle de sport'] : [];
+    if (sg.length && !d.title.trim()) g1 += '<div class="sugg">' + sg.map(function (x) { return '<button type="button" data-act="sugg" data-v="' + x + '">' + x + '</button>'; }).join('') + '</div>';
+    if (k === 'card') g1 += '<div class="two">' + field('last4', '4 derniers chiffres', 'text', ' inputmode="numeric" maxlength="4" pattern="[0-9]*"') + field('network', 'Réseau', 'text', ' placeholder="Visa…"') + '</div>';
+    var h = grp('Quoi ?', g1);
+    // 2. Pour qui
+    h += grp('Pour qui ?', '<div class="chips">' + data.owners.map(function (o) { return '<button type="button" class="chip' + (o === d.owner ? ' on' : '') + '" data-act="set" data-f="owner" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div>');
+    // 3. Quand
+    var g3 = '';
+    if (k === 'doc') g3 = '<div class="two">' + field('date', 'Expire le', 'date') + field('issued', 'Délivré le (facultatif)', 'date') + '</div>';
     if (k === 'rdv') {
-      h += '<div class="two">' + field('date', 'Date', 'date') + field('time', 'Heure', 'time') + '</div>';
-      h += '<div class="f"><span class="l">Se répète ?</span>' + seg('repeat', [['none', 'Une fois'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'Année']], d.repeat) + '</div>';
-      if (d.repeat === 'month') h += '<div class="f"><span class="l">Quel jour ?</span>' + seg('eom', [['false', 'À cette date'], ['true', 'Fin du mois']], !!d.eom) + '</div>' +
-        (d.eom ? '<p class="hint">Échéance le dernier jour de chaque mois (28, 30 ou 31).</p>' : '');
+      g3 = '<div class="f" style="margin-top:4px"><span class="l">Se répète ?</span>' + seg('repeat', [['none', 'Une fois'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'Année']], d.repeat) + '</div>';
+      if (d.repeat === 'month') g3 += '<div class="f"><span class="l">Quel jour du mois ?</span>' + seg('eom', [['false', 'Un jour précis'], ['true', 'Fin du mois']], !!d.eom) + '</div>';
+      if (!(d.repeat === 'month' && d.eom)) g3 += '<div class="two">' + field('date', d.repeat === 'month' ? 'Prochaine fois' : 'Date', 'date') + field('time', 'Heure (facultatif)', 'time') + '</div>';
+      else g3 += '<p class="hint">Le dernier jour de chaque mois (28, 30 ou 31). Prochaine fois : <b>' + MD.fmt(d.date) + '</b>.</p>';
     }
     if (k === 'sub') {
-      h += '<div class="two">' + field('amount', 'Montant', 'number', ' inputmode="decimal" step="0.01"') + '<div class="f"><span class="l">Devise</span>' + seg('currency', [['USD', '$'], ['EUR', '€'], ['MAD', 'DH']], d.currency) + '</div></div>';
-      h += '<div class="f"><span class="l">Cycle</span>' + seg('cycle', [['month', 'Chaque mois'], ['year', 'Chaque année']], d.cycle) + '</div>';
-      h += '<div class="two">' + field('date', 'Prochain prélèvement', 'date') + field('trialEnd', 'Fin d\'essai gratuit', 'date') + '</div>';
-      if (d.amount && d.currency !== 'MAD') h += '<p class="hint">≈ ' + round(monthlyMAD(d)) + ' DH par mois au taux enregistré.</p>';
-      h += '<div class="line" style="border-bottom:0"><span><span class="t" style="display:block;font-size:15px">À résilier</span><span class="m">Je ne l\'utilise presque plus</span></span><button type="button" class="toggle' + (d.unused ? ' on' : '') + '" role="switch" aria-checked="' + !!d.unused + '" aria-label="À résilier" data-act="set" data-f="unused" data-v="' + (!d.unused) + '"><i></i></button></div>';
+      g3 = '<div class="two">' + field('amount', 'Montant', 'number', ' inputmode="decimal" step="0.01"') + '<div class="f"><span class="l">Devise</span>' + seg('currency', [['USD', '$'], ['EUR', '€'], ['MAD', 'DH']], d.currency) + '</div></div>';
+      if (d.amount && d.currency !== 'MAD') g3 += '<p class="hint">≈ ' + round(monthlyMAD(d)) + ' DH par mois au taux enregistré.</p>';
+      g3 += '<div class="f"><span class="l">Cycle</span>' + seg('cycle', [['month', 'Chaque mois'], ['year', 'Chaque année']], d.cycle) + '</div>';
+      g3 += '<div class="two">' + field('date', 'Prochain prélèvement', 'date') + field('trialEnd', 'Fin d\'essai (facultatif)', 'date') + '</div>';
     }
-    if (k === 'card') {
-      h += '<div class="two">' + field('last4', '4 derniers chiffres', 'text', ' inputmode="numeric" maxlength="4" pattern="[0-9]*"') + field('exp', 'Expire (mois)', 'month') + '</div>';
-      h += '<div class="two">' + field('network', 'Réseau', 'text', ' placeholder="Visa, Mastercard…"') + field('phone', 'Tél. opposition', 'tel') + '</div>';
-    }
-    var REMS = [[0, 'Le jour même'], [1, '1 jour'], [3, '3 jours'], [7, '1 semaine'], [14, '2 semaines'], [30, '1 mois'], [60, '2 mois'], [180, '6 mois']];
+    if (k === 'card') g3 = field('exp', 'Expire (mois)', 'month');
+    h += grp(k === 'sub' ? 'Combien et quand ?' : 'Quand ?', g3);
+    // 4. Rappels
+    var REMS = [[0, 'Le jour même'], [1, '1 jour avant'], [3, '3 jours avant'], [7, '1 semaine avant'], [14, '2 semaines avant'], [30, '1 mois avant'], [60, '2 mois avant'], [180, '6 mois avant']];
     var cur = MD.rem(d);
-    h += '<div class="f"><span class="l">Me rappeler</span><div class="chips">' + REMS.map(function (o) { return '<button type="button" class="chip' + (cur.indexOf(o[0]) >= 0 ? ' on' : '') + '" data-act="remtog" data-v="' + o[0] + '" aria-pressed="' + (cur.indexOf(o[0]) >= 0) + '">' + o[1] + (o[0] ? ' avant' : '') + '</button>'; }).join('') + '</div>' +
-      '<p class="hint" style="margin:0">' + (d.rem && d.rem.length ? 'Choisi par vous.' : 'Choix proposé selon le type. Touchez pour changer.') + '</p></div>';
-    h += '<div class="f"><label for="f_note">Note</label><textarea class="inp" id="f_note" data-f="note" rows="2">' + esc(d.note) + '</textarea></div>';
-    h += '<div class="f"><span class="l">Photos et fichiers</span><div class="photos">' + d.photos.map(function (p) { return '<span class="ph">' + thumb(p) + '<button type="button" class="x" data-act="rmphoto" data-v="' + p + '" aria-label="Retirer">×</button></span>'; }).join('') +
-      '<button type="button" class="chip" data-act="shoot" data-v="formadd" style="height:84px;min-width:84px">+ Photo</button></div></div>';
+    h += grp('Me rappeler', '<div class="chips">' + REMS.map(function (o) { var on = cur.indexOf(o[0]) >= 0; return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="remtog" data-v="' + o[0] + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + o[1] + '</button>'; }).join('') + '</div>' +
+      '<p class="hint">' + (d.rem && d.rem.length ? 'Choisi par vous.' : 'Proposé selon le type. Touchez pour changer.') + '</p>');
+    // 5. En plus
+    var hasMore = d.note || (d.photos && d.photos.length) || d.place || d.cost || d.phone || d.unused || ui.formMore;
+    if (!hasMore) h += '<button type="button" class="more addmore" data-act="formmore"><span>+ Note, photo' + (k === 'doc' ? ', emplacement du papier' : k === 'card' ? ', numéro d\'opposition' : '') + '</span></button>';
+    else {
+      var g5 = '';
+      if (k === 'doc') g5 += field('place', 'Original papier', 'text', ' placeholder="Ex. 2e tiroir du bureau"') + '<div class="two">' + field('cost', 'Coût (DH)', 'number', ' inputmode="decimal"') + field('phone', 'Téléphone utile', 'tel') + '</div>';
+      if (k === 'card') g5 += field('phone', 'Tél. opposition', 'tel');
+      if (k === 'sub') g5 += '<div class="line" style="border-bottom:0"><span><span class="t" style="display:block;font-size:15px">À résilier</span><span class="m">Je ne l\'utilise presque plus</span></span><button type="button" class="toggle' + (d.unused ? ' on' : '') + '" role="switch" aria-checked="' + !!d.unused + '" aria-label="À résilier" data-act="set" data-f="unused" data-v="' + (!d.unused) + '"><i></i></button></div>';
+      g5 += '<div class="f"><label for="f_note">Note</label><textarea class="inp" id="f_note" data-f="note" rows="2">' + esc(d.note) + '</textarea></div>';
+      g5 += '<div class="f"><span class="l">Photos et fichiers</span><div class="photos">' + d.photos.map(function (p) { return '<span class="ph">' + thumb(p) + '<button type="button" class="x" data-act="rmphoto" data-v="' + p + '" aria-label="Retirer">×</button></span>'; }).join('') +
+        '<button type="button" class="chip" data-act="shoot" data-v="formadd" style="height:84px;min-width:84px">+ Photo</button></div></div>';
+      h += grp('En plus <span class="dim" style="font-weight:400">(facultatif)</span>', g5);
+    }
     var ok = d.title.trim() && (k === 'card' ? d.exp : d.date);
+    var miss = !d.title.trim() ? 'Écrivez un nom (étape 1)' : 'Choisissez la date (étape 3)';
     return backTop(d.id ? 'Modifier' : 'Nouvelle entrée', d.id ? '#/item/' + d.id : '#/', I.close) + '<main class="scroll"><form data-form="main" onsubmit="return false">' + h + '</form><div style="height:20px"></div></main>' +
-      '<button class="cta" data-act="savedraft"' + (ok ? '' : ' disabled') + '>' + I.ok + '<span>' + (ok ? 'Enregistrer' : (k === 'card' ? 'Nom et date requis' : 'Titre et date requis')) + '</span></button>';
+      '<button class="cta cta2' + (ok ? ' ready' : '') + '" data-act="savedraft"' + (ok ? '' : ' disabled') + '>' + (ok ? '<span class="sum">' + esc(d.title.trim()) + ' · ' + esc(summary(d)) + '</span>' : '') + '<span class="lbl">' + (ok ? I.ok + '<span>Enregistrer</span>' : '<span>' + miss + '</span>') + '</span></button>';
   }
+
   function thumb(id) {
     var f = urls[id];
     if (f && f.type === 'application/pdf') return '<span class="pdf" data-act="view" data-v="' + id + '">PDF</span>';
@@ -480,7 +506,7 @@
       if (it.kind === 'card') rows.push(['Carte', '•••• ' + (it.last4 || '') + (it.network ? ' · ' + it.network : '')]);
       if (it.place) rows.push(['Original papier', it.place]);
       if (it.cost) rows.push(['Coût', money(+it.cost) + ' DH']);
-      if (it.kind !== 'task') rows.push(['Rappels', MD.rem(it).map(function (x) { return x === 0 ? 'le jour même' : x === 7 ? '1 semaine' : x === 14 ? '2 semaines' : x >= 30 ? Math.round(x / 30) + ' mois' : x + ' j'; }).join(', ')]);
+      if (it.kind !== 'task') rows.push(['Rappels', MD.rem(it).map(remLabel).join(', ')]);
       h += '<dl style="margin:22px 0 0;border-top:1px solid var(--line)">' + rows.filter(function (r) { return r[1]; }).map(function (r) { return '<div class="line" style="min-height:48px;font-size:14px"><dt class="dim">' + esc(r[0]) + '</dt><dd style="margin:0;font-weight:600;text-align:right">' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>';
       if (it.phone) h += '<a class="line" href="tel:' + esc(it.phone) + '"><span class="t" style="font-size:15px">' + (it.kind === 'card' ? 'Appeler l\'opposition' : 'Appeler') + ' · ' + esc(it.phone) + '</span>' + I.phone + '</a>';
       if (it.note) h += '<p style="font-size:15px;line-height:1.5;white-space:pre-line;margin:16px 0 0">' + esc(it.note) + '</p>';
@@ -579,7 +605,7 @@
     if (focusId) { var el = document.getElementById(focusId); if (el) { el.focus(); try { if (selStart != null) el.setSelectionRange(selStart, selStart); } catch (e) {} } }
   }
   window.addEventListener('hashchange', function () {
-    if (route().path !== '/ajout') draft = null;
+    if (route().path !== '/ajout') { draft = null; ui.formMore = false; }
     render(); var s = $app.querySelector('.scroll'); if (s) s.scrollTop = 0;
   });
 
@@ -663,6 +689,7 @@
         if (f === 'kind') { draft.rem = null; if (v === 'sub' && !draft.currency) draft.currency = 'USD'; }
         render(); break;
       case 'sugg': draft.title = v; render(); break;
+      case 'formmore': ui.formMore = true; render(); break;
       case 'remtog':
         var rl = (draft.rem && draft.rem.length ? draft.rem : MD.rem(draft)).slice(), rv = +v, ri = rl.indexOf(rv);
         if (ri >= 0) { if (rl.length > 1) rl.splice(ri, 1); else { toast('Gardez au moins un rappel'); return; } } else rl.push(rv);
