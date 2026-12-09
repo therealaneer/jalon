@@ -216,3 +216,14 @@ h1.big.in{margin:8px 0 0}
 .cta.cta2 .lbl{display:flex;align-items:center;gap:10px}
 .cta.cta2:disabled{opacity:1}
 .cta.cta2:disabled .lbl{font-size:15px;opacity:.6}
+
+/* ---------- listes de tâches ---------- */
+.newlist{margin-top:16px;justify-content:space-between}
+.tlist .titems{margin-top:6px}
+.tlist .task{border-bottom-color:var(--line)}
+.addrow{display:flex;align-items:stretch;gap:8px;margin-top:12px}
+.addrow input{flex:1;min-width:0;height:48px;border:0;border-bottom:2px solid var(--ink);background:transparent;font-size:16px;outline:none;padding:0;border-radius:0}
+.addrow .addbtn{height:48px;padding:0 14px;border:0;background:var(--scan);color:#1B1D1A;font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.addrow .addbtn svg{width:18px;height:18px}
+.tacts{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:4px}
+.tacts .link{font-size:13px;padding:8px 0}

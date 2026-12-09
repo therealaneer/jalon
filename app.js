@@ -11,6 +11,7 @@
   var DEFAULT = {
     items: [],
     owners: ['Moi', 'Famille', 'Société', 'Voiture', 'Maison', 'Garanties'],
+    lists: [],
     settings: { rates: { USD: 9.2, EUR: 10.7, at: null }, cardLimit: 15000, theme: 'auto', lastBackup: null, sos: { blood: '', contact: '', notes: '' } },
     notified: {}
   };
@@ -128,7 +129,7 @@
   /* ---------- gabarits communs ---------- */
   function top(opts) {
     var d = new Date();
-    return '<header class="top"><a class="kicker homelink" href="#/" aria-label="Accueil">' + I.home + '<span>' + DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MABR[d.getMonth()] + '</span></a>' +
+    return '<header class="top"><a class="ibtn homelink" href="#/" aria-label="Accueil" style="margin-left:-10px">' + I.home + '</a>' +
       '<div class="icons"><a class="ibtn" href="#/recherche" aria-label="Rechercher">' + I.search + '</a>' +
       '<a class="ibtn" href="#/securite" aria-label="Sécurité et sauvegarde">' + I.lock + '</a>' +
       '<button class="sos" data-act="sos" aria-label="Mode urgence">SOS</button></div></header>';
@@ -211,24 +212,20 @@
     return top() + '<main class="scroll">' + head + tabs('À venir') + body + '</main>' + bar();
   }
 
+  function listNames() {
+    var names = (data.lists || []).slice();
+    data.items.forEach(function (i) { if (i.kind === 'task' && i.list && names.indexOf(i.list) < 0) names.push(i.list); });
+    return names;
+  }
   function vTasks() {
-    var isNotes = ui.tasksTab === 'notes';
-    var open = data.items.filter(function (i) { return i.kind === 'task' && !i.done; })
-      .sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? -1 : 1; });
-    var done = data.items.filter(function (i) { return i.kind === 'task' && i.done; })
-      .sort(function (a, b) { return (b.doneAt || '') > (a.doneAt || '') ? 1 : -1; }).slice(0, 15);
+    var isNotes = ui.tasksTab === 'notes', t = T();
+    var tasks = data.items.filter(function (i) { return i.kind === 'task'; });
+    var dated = tasks.filter(function (x) { return !x.list && x.date; });
+    var open = dated.filter(function (x) { return !x.done; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var todays = open.filter(function (x) { return x.date <= t; });
+    var later = open.filter(function (x) { return x.date > t; });
+    var doneD = dated.filter(function (x) { return x.done; }).sort(function (a, b) { return (b.doneAt || '') > (a.doneAt || '') ? 1 : -1; }).slice(0, 10);
     var notes = data.items.filter(function (i) { return i.kind === 'note'; }).sort(function (a, b) { return b.created > a.created ? 1 : -1; });
-    var t = T();
-    var todays = open.filter(function (x) { return !x.date || x.date <= t; });
-    var later = open.filter(function (x) { return x.date && x.date > t; });
-    var head;
-    if (isNotes) head = '<h1 class="big in">' + notes.length + ' note' + (notes.length > 1 ? 's' : '') + '<br><span class="dim">pour ne rien oublier.</span></h1>';
-    else {
-      var tm = {}; open.forEach(function (x) { if (x.date && x.date >= t) tm[x.date] = (tm[x.date] || 0) + 1; });
-      var ft = todays[0];
-      head = week(tm) + (ft ? focus({ k: 'Tâche la plus urgente', n: ft.date && ft.date < t ? MD.pad(Math.min(99, MD.days(ft.date, t))) : '!', u: ft.date && ft.date < t ? 'J. DE RETARD' : 'AUJOURD\'HUI', t: ft.title,
-        s: ft.link && item(ft.link) ? 'Lié à · ' + item(ft.link).title : (todays.length > 1 ? 'Puis ' + (todays.length - 1) + ' autre' + (todays.length > 2 ? 's' : '') + ' aujourd\'hui' : ''), cta: 'Fait', btn: 'data-act="toggle" data-id="' + ft.id + '"' }) : '');
-    }
     function task(x) {
       var link = x.link && item(x.link) ? 'Lié à · ' + item(x.link).title : '';
       var when = x.date && x.date !== t ? (x.date < t && !x.done ? 'En retard · ' : '') + MD.fmt(x.date) : '';
@@ -236,19 +233,36 @@
       return '<button class="task' + (x.done ? ' done' : '') + '" role="checkbox" aria-checked="' + !!x.done + '" data-act="toggle" data-id="' + x.id + '">' +
         '<span class="box">' + (x.done ? I.check : '') + '</span><span><span class="tt">' + esc(x.title) + '</span>' + (sub ? '<span class="ts">' + esc(sub) + '</span>' : '') + '</span></button>';
     }
-    var body = '<div class="filters" style="margin:14px 0 0"><button data-act="ttab" data-v="tasks" class="' + (isNotes ? '' : 'on') + '">Tâches</button><button data-act="ttab" data-v="notes" class="' + (isNotes ? 'on' : '') + '">Notes</button></div>' +
-      '<form class="addline" data-form="quick"><span aria-hidden="true">+</span><input name="q" autocomplete="off" placeholder="' + (isNotes ? 'Nouvelle note' : 'Nouvelle tâche') + '" aria-label="' + (isNotes ? 'Nouvelle note' : 'Nouvelle tâche') + '"></form>';
+    function addRow(form, list, ph, idx) {
+      return '<form class="addrow" data-form="' + form + '"' + (list != null ? ' data-list="' + esc(list) + '"' : '') + '><input id="add_' + idx + '" name="q" autocomplete="off" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '"><button type="submit" class="addbtn">' + I.plus + '<span>Ajouter</span></button></form>';
+    }
+    var head, body = '<div class="filters" style="margin:14px 0 0"><button data-act="ttab" data-v="tasks" class="' + (isNotes ? '' : 'on') + '">Listes de tâches</button><button data-act="ttab" data-v="notes" class="' + (isNotes ? 'on' : '') + '">Notes</button></div>';
     if (isNotes) {
+      head = '<h1 class="big in">' + notes.length + ' note' + (notes.length > 1 ? 's' : '') + '<br><span class="dim">pour ne rien oublier.</span></h1>';
+      body += addRow('addnote', null, 'Écrire une note…', 'note');
       body += notes.length ? notes.map(function (n) {
         return '<a class="line" href="#/item/' + n.id + '" style="flex-direction:column;align-items:flex-start;gap:4px"><span style="font-size:15px;line-height:1.45;white-space:pre-line">' + esc(n.title) + '</span><span class="m">' + MD.fmt(n.created) + (n.owner ? ' · ' + esc(n.owner) : '') + '</span></a>';
       }).join('') : '<div class="empty">Écrivez ici ce qui ne rentre nulle part ailleurs : un code, une adresse, une idée.</div>';
     } else {
-      var n = todays.length + done.filter(function (d) { return (d.doneAt || '').slice(0, 10) === t; }).length;
-      var nd = done.filter(function (d) { return (d.doneAt || '').slice(0, 10) === t; }).length;
+      var tm = {}; open.forEach(function (x) { if (x.date >= t) tm[x.date] = (tm[x.date] || 0) + 1; });
+      var ft = todays[0];
+      head = week(tm) + (ft ? focus({ k: 'Tâche la plus urgente', n: ft.date < t ? MD.pad(Math.min(99, MD.days(ft.date, t))) : '!', u: ft.date < t ? 'J. DE RETARD' : 'AUJOURD\'HUI', t: ft.title,
+        s: ft.link && item(ft.link) ? 'Lié à · ' + item(ft.link).title : (todays.length > 1 ? 'Puis ' + (todays.length - 1) + ' autre' + (todays.length > 2 ? 's' : '') + ' aujourd\'hui' : ''), cta: 'Fait', btn: 'data-act="toggle" data-id="' + ft.id + '"' }) : '');
       if (ui.day && ui.day !== t) { var dd = MD.parse(ui.day), that = open.filter(function (x) { return x.date === ui.day; }); body += lab(WDL[dd.getDay()] + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()]) + (that.map(task).join('') || '<div class="m" style="padding:12px 0">Aucune tâche ce jour-là.</div>'); }
-      body += lab("Aujourd'hui · " + nd + ' sur ' + n + ' faite' + (nd > 1 ? 's' : '')) + (todays.length ? todays.slice(1).map(task).join('') : '<div class="empty" style="padding:16px 0">Rien pour aujourd\'hui.</div>');
+      if (todays.length > 1) body += lab("Aujourd'hui") + todays.slice(1).map(task).join('');
       if (later.length) body += lab('Plus tard') + later.map(task).join('');
-      if (done.length) body += lab('Faites') + done.map(task).join('');
+      var names = listNames();
+      body += '<button class="btn newlist" data-act="newlist"><span>+ Nouvelle liste</span><span class="dim" style="font-weight:400;font-size:13px">ex. Marrakech, Bureau…</span></button>';
+      if (!names.length) body += '<p class="hint">Créez une liste par sujet, puis ajoutez dedans ce qu\'il faut faire. Cochez au fur et à mesure.</p>';
+      names.forEach(function (nm, i) {
+        var items = tasks.filter(function (x) { return x.list === nm; });
+        var op = items.filter(function (x) { return !x.done; }), dn = items.filter(function (x) { return x.done; });
+        body += '<section class="grp tlist"><div class="gt"><span class="gn">' + op.length + '</span><span style="flex:1;min-width:0">' + esc(nm) + '</span><span class="m" style="font-weight:400">' + dn.length + ' / ' + items.length + ' faite' + (dn.length > 1 ? 's' : '') + '</span></div>' +
+          '<div class="titems">' + op.map(task).join('') + dn.map(task).join('') + '</div>' +
+          addRow('addtask', nm, 'Ajouter à « ' + nm + ' »', i) +
+          '<div class="tacts">' + (dn.length ? '<button class="link" data-act="cleardone" data-v="' + esc(nm) + '">Retirer les faites</button>' : '') + '<button class="link" data-act="renlist" data-v="' + esc(nm) + '">Renommer</button><button class="link" data-act="dellist" data-v="' + esc(nm) + '" style="color:var(--signal-text)">Supprimer la liste</button></div></section>';
+      });
+      if (doneD.length) body += lab('Faites récemment') + doneD.map(task).join('');
     }
     return top() + '<main class="scroll">' + head + tabs('Tâches') + body + '</main>' + bar();
   }
@@ -501,6 +515,7 @@
         if (it.issued) h += '<div style="margin-top:16px"><span class="gauge" style="margin:0"><i style="width:' + Math.max(2, Math.min(100, Math.round(MD.days(it.issued, t) / Math.max(1, MD.days(it.issued, d)) * 100))) + '%"></i></span><div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px" class="dim"><span>' + MD.fmt(it.issued) + '</span><span>' + MD.fmt(d) + '</span></div></div>';
       } else if (it.archived) h += '<p class="hint">Ancienne version, remplacée. Expirait le ' + MD.fmt(it.date) + '.</p>';
       var rows = [['Type', kindLabel(it)], ['Pour', it.owner]];
+      if (it.kind === 'task' && it.list) rows.push(['Liste', it.list]);
       if (it.kind === 'sub') { rows.push(['Montant', money(+it.amount) + ' ' + curSym(it.currency) + (it.cycle === 'year' ? ' par an' : ' par mois')]); if (it.currency !== 'MAD') rows.push(['En dirhams', '≈ ' + round(monthlyMAD(it)) + ' DH / mois']); if (it.trialEnd) rows.push(['Fin d\'essai', MD.fmt(it.trialEnd)]); }
       if (it.kind === 'rdv' && it.repeat !== 'none') rows.push(['Répétition', it.repeat === 'month' && it.eom ? 'Chaque fin de mois' : { week: 'Chaque semaine', month: 'Chaque mois', year: 'Chaque année' }[it.repeat]]);
       if (it.kind === 'card') rows.push(['Carte', '•••• ' + (it.last4 || '') + (it.network ? ' · ' + it.network : '')]);
@@ -690,6 +705,16 @@
         render(); break;
       case 'sugg': draft.title = v; render(); break;
       case 'formmore': ui.formMore = true; render(); break;
+      case 'newlist':
+        formSheet('Nouvelle liste', [['n', 'Nom de la liste', '']], function (x) { var nm = x.n.trim(); if (!nm) return; data.lists = data.lists || []; if (listNames().indexOf(nm) < 0) data.lists.push(nm); }, 'Par exemple : Marrakech, Bureau, Courses.');
+        setTimeout(function () { var i = document.getElementById('s_n'); if (i) i.focus(); }, 50); break;
+      case 'renlist':
+        formSheet('Renommer la liste', [['n', 'Nom de la liste', v]], function (x) { var nm = x.n.trim(); if (!nm || nm === v) return; data.lists = (data.lists || []).map(function (l) { return l === v ? nm : l; }); if (data.lists.indexOf(nm) < 0) data.lists.push(nm); data.items.forEach(function (i) { if (i.kind === 'task' && i.list === v) i.list = nm; }); }); break;
+      case 'dellist':
+        if (!confirm('Supprimer la liste « ' + v + ' » et toutes ses tâches ?')) return;
+        data.lists = (data.lists || []).filter(function (l) { return l !== v; }); data.items = data.items.filter(function (i) { return !(i.kind === 'task' && i.list === v); }); save(); render(); break;
+      case 'cleardone':
+        data.items = data.items.filter(function (i) { return !(i.kind === 'task' && i.list === v && i.done); }); save(); render(); break;
       case 'remtog':
         var rl = (draft.rem && draft.rem.length ? draft.rem : MD.rem(draft)).slice(), rv = +v, ri = rl.indexOf(rv);
         if (ri >= 0) { if (rl.length > 1) rl.splice(ri, 1); else { toast('Gardez au moins un rappel'); return; } } else rl.push(rv);
@@ -704,7 +729,12 @@
       case 'ttab': ui.tasksTab = v; render(); break;
       case 'day': ui.day = (v === T() || ui.day === v) ? null : v; render(); break;
       case 'filter': ui.allFilter = v; render(); break;
-      case 'edit': var it = item(v); draft = JSON.parse(JSON.stringify(newDraft({}))); Object.keys(it).forEach(function (k) { draft[k] = it[k]; }); draft.photos = (it.photos || []).slice(); location.hash = '#/ajout'; render(); break;
+      case 'edit': var it = item(v);
+        if (it.kind === 'task' || it.kind === 'note') {
+          formSheet(it.kind === 'task' ? 'Modifier la tâche' : 'Modifier la note', it.kind === 'task' && !it.list ? [['t', 'Tâche', it.title], ['d', 'Pour le', it.date || '', 'date']] : [['t', it.kind === 'task' ? 'Tâche' : 'Note', it.title]],
+            function (x) { if (x.t.trim()) it.title = x.t.trim(); if (x.d !== undefined) it.date = x.d; });
+          break;
+        } draft = JSON.parse(JSON.stringify(newDraft({}))); Object.keys(it).forEach(function (k) { draft[k] = it[k]; }); draft.photos = (it.photos || []).slice(); location.hash = '#/ajout'; render(); break;
       case 'delete':
         if (!confirm('Supprimer définitivement cet élément et ses photos ?')) return;
         var di = item(v); (di.photos || []).forEach(function (p) { MD.del('files', p); });
@@ -787,13 +817,15 @@
     if (t.getAttribute('data-act') === 'import' && t.files[0]) importData(t.files[0]);
   });
   $app.addEventListener('submit', function (e) {
-    var fm = e.target; if (fm.getAttribute('data-form') !== 'quick') return;
+    var fm = e.target, kind = fm.getAttribute('data-form'); if (['quick', 'addtask', 'addnote'].indexOf(kind) < 0) return;
     e.preventDefault();
-    var v = fm.q.value.trim(); if (!v) return;
-    if (ui.tasksTab === 'notes') data.items.push({ id: uid(), kind: 'note', title: v, created: T() });
+    var inpId = fm.q.id, v = fm.q.value.trim();
+    if (!v) { fm.q.focus(); return; }
+    if (kind === 'addnote' || (kind === 'quick' && ui.tasksTab === 'notes')) data.items.push({ id: uid(), kind: 'note', title: v, created: T() });
+    else if (kind === 'addtask') data.items.push({ id: uid(), kind: 'task', title: v, list: fm.getAttribute('data-list'), created: T() });
     else data.items.push({ id: uid(), kind: 'task', title: v, date: T(), created: T() });
     save(); render();
-    var inp = $app.querySelector('.addline input'); if (inp) inp.focus();
+    var inp = inpId && document.getElementById(inpId); if (inp) inp.focus();
   });
 
   function saveDraft() {
@@ -909,6 +941,9 @@
       { kind: 'task', title: 'Appeler l\'agent d\'assurance', date: t, done: true, doneAt: new Date().toISOString() },
       { kind: 'task', title: 'Photocopier le passeport', date: t },
       { kind: 'task', title: 'Payer le loyer', date: t },
+      { kind: 'task', title: 'Déposer le dossier à l\'agence', list: 'Marrakech' },
+      { kind: 'task', title: 'Récupérer les plans chez le géomètre', list: 'Marrakech', done: true, doneAt: new Date().toISOString() },
+      { kind: 'task', title: 'Signer le contrat du chantier', list: 'Marrakech' },
       { kind: 'note', title: 'Le garage ferme à 18h le samedi. Demander un devis pour les pneus.', owner: 'Voiture' }
     ];
     x.forEach(function (i) { i.id = uid(); i.created = t; i.photos = []; data.items.push(i); });
