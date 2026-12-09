@@ -194,3 +194,4 @@ h1.big.in{margin:8px 0 0}
 :root[data-theme="dark"] .count{border-color:var(--slab-line)}
 .count .num{line-height:.8;color:var(--slab-ink)}
 .count.hot .num{color:var(--scan)}
+.empty .btn{color:var(--ink)}
