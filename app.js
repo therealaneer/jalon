@@ -65,6 +65,7 @@
     calm: G('<rect x="4" y="5" width="16" height="15"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
     taskic: G('<rect x="4" y="4" width="16" height="16"/><path d="M8 12l3 3 5-6"/>'),
     folder: G('<path d="M3 6h7l2 2h9v12H3z"/>'),
+    pen: G('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'),
     down: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>'
   };
 
@@ -189,12 +190,12 @@
     var marks = marksOf(dated(['doc', 'rdv', 'sub', 'card', 'task']));
     var body = '', head = '';
     if (!data.items.length) {
-      head = week(marks);
+      head = '';
       body = '<div class="empty">Commencez par scanner un document ou ajouter une date.<br>Tout reste enregistré sur ce téléphone.<br><br>' +
         '<button class="btn" data-act="demo">Voir avec des exemples ' + I.arrow + '</button></div>';
     } else {
       var first = list.filter(function (x) { return x.left <= 31; })[0];
-      head = week(marks) + (first ? itemFocus(first, 'À faire en premier') : '');
+      head = first ? itemFocus(first, 'À faire en premier') : '';
       if (ui.day && ui.day !== t) {
         var dd = MD.parse(ui.day), that = dated(['doc', 'rdv', 'sub', 'card', 'task']).filter(function (x) { return x.date === ui.day; });
         body += lab(WDL[dd.getDay()] + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()]) + (that.length ? that.map(rowHTML).join('') : '<div class="m" style="padding:12px 0">Rien ce jour-là.</div>');
@@ -230,8 +231,9 @@
       var link = x.link && item(x.link) ? 'Lié à · ' + item(x.link).title : '';
       var when = x.date && x.date !== t ? (x.date < t && !x.done ? 'En retard · ' : '') + MD.fmt(x.date) : '';
       var sub = [when, link].filter(Boolean).join(' · ');
-      return '<button class="task' + (x.done ? ' done' : '') + '" role="checkbox" aria-checked="' + !!x.done + '" data-act="toggle" data-id="' + x.id + '">' +
-        '<span class="box">' + (x.done ? I.check : '') + '</span><span><span class="tt">' + esc(x.title) + '</span>' + (sub ? '<span class="ts">' + esc(sub) + '</span>' : '') + '</span></button>';
+      return '<div class="trow"><button class="task' + (x.done ? ' done' : '') + '" role="checkbox" aria-checked="' + !!x.done + '" data-act="toggle" data-id="' + x.id + '">' +
+        '<span class="box">' + (x.done ? I.check : '') + '</span><span><span class="tt">' + esc(x.title) + '</span>' + (sub ? '<span class="ts">' + esc(sub) + '</span>' : '') + '</span></button>' +
+        '<button class="tedit" data-act="edittask" data-id="' + x.id + '" aria-label="Modifier « ' + esc(x.title) + ' »">' + I.pen + '</button></div>';
     }
     function addRow(form, list, ph, idx) {
       return '<form class="addrow" data-form="' + form + '"' + (list != null ? ' data-list="' + esc(list) + '"' : '') + '><input id="add_' + idx + '" name="q" autocomplete="off" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '"><button type="submit" class="addbtn">' + I.plus + '<span>Ajouter</span></button></form>';
@@ -246,7 +248,7 @@
     } else {
       var tm = {}; open.forEach(function (x) { if (x.date >= t) tm[x.date] = (tm[x.date] || 0) + 1; });
       var ft = todays[0];
-      head = week(tm) + (ft ? focus({ k: 'Tâche la plus urgente', n: ft.date < t ? MD.pad(Math.min(99, MD.days(ft.date, t))) : '!', u: ft.date < t ? 'J. DE RETARD' : 'AUJOURD\'HUI', t: ft.title,
+      head = (ft ? focus({ k: 'Tâche la plus urgente', n: ft.date < t ? MD.pad(Math.min(99, MD.days(ft.date, t))) : '!', u: ft.date < t ? 'J. DE RETARD' : 'AUJOURD\'HUI', t: ft.title,
         s: ft.link && item(ft.link) ? 'Lié à · ' + item(ft.link).title : (todays.length > 1 ? 'Puis ' + (todays.length - 1) + ' autre' + (todays.length > 2 ? 's' : '') + ' aujourd\'hui' : ''), cta: 'Fait', btn: 'data-act="toggle" data-id="' + ft.id + '"' }) : '');
       if (ui.day && ui.day !== t) { var dd = MD.parse(ui.day), that = open.filter(function (x) { return x.date === ui.day; }); body += lab(WDL[dd.getDay()] + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()]) + (that.map(task).join('') || '<div class="m" style="padding:12px 0">Aucune tâche ce jour-là.</div>'); }
       if (todays.length > 1) body += lab("Aujourd'hui") + todays.slice(1).map(task).join('');
@@ -705,6 +707,24 @@
         render(); break;
       case 'sugg': draft.title = v; render(); break;
       case 'formmore': ui.formMore = true; render(); break;
+      case 'edittask':
+        var et = item(id); if (!et) return;
+        var lists = listNames();
+        sheet('<h2>Modifier la tâche</h2><div class="f" style="margin-top:8px"><label for="s_t">Tâche</label><input class="inp sm" id="s_t" value="' + esc(et.title) + '"></div>' +
+          (lists.length ? '<div class="f" style="margin-top:8px"><label for="s_l">Liste</label><select class="inp sm" id="s_l">' + (et.list ? '' : '<option value="">Aucune (tâche du jour)</option>') + lists.map(function (l) { return '<option' + (l === et.list ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select></div>' : '') +
+          (et.list ? '' : '<div class="f" style="margin-top:8px"><label for="s_d">Pour le</label><input class="inp sm" id="s_d" type="date" value="' + esc(et.date || '') + '"></div>') +
+          '<button class="btn fill" data-act="sheetsave" style="margin-top:10px"><span>Enregistrer</span>' + I.ok + '</button>' +
+          '<button class="btn danger" data-act="deltask" data-id="' + et.id + '"><span>Supprimer la tâche</span>' + I.close + '</button>');
+        ui.sheetSave = function () {
+          var nt = document.getElementById('s_t').value.trim(); if (nt) et.title = nt;
+          var sl = document.getElementById('s_l'); if (sl && sl.value) { et.list = sl.value; delete et.date; }
+          var sd = document.getElementById('s_d'); if (sd && !(sl && sl.value)) et.date = sd.value || T();
+          closeSheet(true); save(); render();
+        };
+        break;
+      case 'deltask':
+        if (!confirm('Supprimer cette tâche ?')) return;
+        data.items = data.items.filter(function (x) { return x.id !== id; }); closeSheet(true); save(); render(); break;
       case 'newlist':
         formSheet('Nouvelle liste', [['n', 'Nom de la liste', '']], function (x) { var nm = x.n.trim(); if (!nm) return; data.lists = data.lists || []; if (listNames().indexOf(nm) < 0) data.lists.push(nm); }, 'Par exemple : Marrakech, Bureau, Courses.');
         setTimeout(function () { var i = document.getElementById('s_n'); if (i) i.focus(); }, 50); break;

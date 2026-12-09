@@ -227,3 +227,8 @@ h1.big.in{margin:8px 0 0}
 .addrow .addbtn svg{width:18px;height:18px}
 .tacts{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:4px}
 .tacts .link{font-size:13px;padding:8px 0}
+
+.trow{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.trow .task{border-bottom:0;flex:1;min-width:0}
+.tedit{width:44px;height:44px;border:0;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.tedit svg{width:18px;height:18px}
